@@ -1,0 +1,25 @@
+#!/bin/bash
+#
+# Cross-compiles the light-tracking binary with the OpenWrt SDK, for quick
+# tests on a router (copy it with scp).
+#
+#   scripts/build-to-bin                              OpenWrt 25.12.6, ath79
+#   TARGET=ramips SUBTARGET=mt7621 scripts/build-to-bin
+#
+# Result: out/bin/<release>-<arch>/light-tracking (stripped).
+# Settings: see scripts/sdk.sh.
+
+set -e
+
+source "$(dirname "$0")/sdk.sh"
+sdk_setup
+
+OUT="$REPO/out/bin/$RELEASE-$ARCH"
+mkdir -p "$OUT"
+
+make -C "$REPO" clean
+make -C "$REPO" CC="$CC" CFLAGS="-Os -Wall -Wextra"
+"$STRIP" "$REPO/light-tracking"
+mv "$REPO/light-tracking" "$OUT/"
+
+echo "built $OUT/light-tracking"

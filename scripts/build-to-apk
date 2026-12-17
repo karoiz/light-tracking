@@ -1,0 +1,60 @@
+#!/bin/bash
+#
+# Builds the light-tracking OpenWrt package (.apk) with the OpenWrt SDK,
+# for adding to images with the ImageBuilder (copy it to the ImageBuilder's
+# packages/ directory and list light-tracking in PACKAGES).
+#
+#   scripts/build-to-apk                              OpenWrt 25.12.6, ath79
+#   TARGET=ramips SUBTARGET=mt7621 scripts/build-to-apk
+#
+# The openwrt/ directory of this repository is added to the SDK as a local
+# feed named "lighttracking".
+#
+# Result: out/apk/<release>-<arch>/light-tracking-<version>.apk
+# Settings: see scripts/sdk.sh. Add V=s to the environment for a verbose
+# build log, e.g. V=s scripts/build-to-apk
+
+set -e
+
+source "$(dirname "$0")/sdk.sh"
+sdk_setup
+
+FEED=lighttracking
+
+cd "$SDK"
+
+# feed entry pointing at this repository (replaces an older one)
+if [ ! -f feeds.conf ]
+then
+  cp feeds.conf.default feeds.conf
+fi
+grep -v "^src-link $FEED " feeds.conf > feeds.conf.new || true
+echo "src-link $FEED $REPO/openwrt" >> feeds.conf.new
+mv feeds.conf.new feeds.conf
+
+./scripts/feeds update "$FEED"
+./scripts/feeds install -p "$FEED" light-tracking
+make defconfig
+make package/light-tracking/clean
+make package/light-tracking/compile
+
+OUT="$REPO/out/apk/$RELEASE-$ARCH"
+mkdir -p "$OUT"
+rm -f "$OUT"/light-tracking-*.apk
+
+found=0
+for f in "$SDK/bin/packages/$ARCH/$FEED"/light-tracking-*.apk
+do
+  if [ -f "$f" ]
+  then
+    cp "$f" "$OUT/"
+    echo "built $OUT/$(basename "$f")"
+    found=1
+  fi
+done
+
+if [ "$found" != 1 ]
+then
+  echo "no package found in $SDK/bin/packages/$ARCH/$FEED"
+  exit 1
+fi

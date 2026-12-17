@@ -92,17 +92,32 @@ make test        # unit tests of the detection logic
 make install     # to /usr/sbin, honours DESTDIR and PREFIX
 ```
 
-Cross-compiling with the OpenWrt SDK (downloaded once to `~/sdk`):
+With the OpenWrt SDK (downloaded once to `~/sdk` and reused):
 
 ```
-./build-sdk                                  # OpenWrt 25.12.6, ath79/generic
-TARGET=ramips SUBTARGET=mt76x8 ./build-sdk   # another target
+scripts/build-to-bin    # binary for quick tests (copy it to a router with scp)
+scripts/build-to-apk    # package for the ImageBuilder
 ```
 
-The binary ends up in `out/<release>-<target>-<subtarget>/`.
+Both build for OpenWrt 25.12.6, ath79 by default; another release or target
+is chosen with environment variables, e.g.
+`RELEASE=25.12.7 TARGET=ramips SUBTARGET=mt7621 scripts/build-to-apk`
+(see `scripts/sdk.sh`). Subtargets of one target usually share the package
+architecture (all ath79 subtargets are `mips_24kc`), so one build serves
+them all. Results:
 
-As an OpenWrt package, add the `openwrt/` directory as a local feed in the
-SDK or build system (see `openwrt/light-tracking/Makefile`).
+```
+out/bin/<release>-<arch>/light-tracking
+out/apk/<release>-<arch>/light-tracking-<version>.apk
+```
+
+To put the package into an image, copy the `.apk` into the `packages/`
+directory of the ImageBuilder before `make image` and add `light-tracking`
+to `PACKAGES`. Build the package with the same release as the image.
+
+`build-to-apk` adds the `openwrt/` directory of this repository to the SDK
+as a local feed named `lighttracking`; the same works in the full OpenWrt
+build system (see `openwrt/light-tracking/Makefile`).
 
 ## Layout
 
@@ -111,5 +126,5 @@ src/        main.c (options, syslog, main loop), bh1750.c (sensor),
             tracker.c (light/dark decision, lux arithmetic)
 tests/      unit tests (make test)
 openwrt/    OpenWrt package: Makefile, init script, UCI config
-build-sdk   cross-compile with the OpenWrt SDK
+scripts/    build-to-bin, build-to-apk and their common part sdk.sh
 ```

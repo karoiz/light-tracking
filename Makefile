@@ -3,7 +3,7 @@
 #   make                 build ./light-tracking with the default compiler
 #   make test            build and run the unit tests (host compiler)
 #   make install         install to $(DESTDIR)$(PREFIX)/sbin
-#   make CC=<cross-gcc>  cross-compile (see build-sdk for the OpenWrt SDK)
+#   make CC=<cross-gcc>  cross-compile (see scripts/build-to-bin for the OpenWrt SDK)
 
 CC ?= cc
 CFLAGS ?= -Os -Wall -Wextra
