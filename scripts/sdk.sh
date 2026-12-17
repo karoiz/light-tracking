@@ -15,7 +15,6 @@
 #   SDK          SDK directory
 #   ARCH         package architecture, e.g. mips_24kc
 #   CC, STRIP    cross tools
-#   STAGING_DIR  exported, the toolchain warns without it
 
 RELEASE=${RELEASE:-25.12.6}
 TARGET=${TARGET:-ath79}
@@ -95,13 +94,15 @@ sdk_setup()
 
   # package architecture from the SDK configuration, else from the toolchain
   # name (toolchain-mips_24kc_gcc-14.3.0_musl -> mips_24kc)
-  ARCH=$(sed -n 's/^CONFIG_TARGET_ARCH_PACKAGES="\(.*\)"$/\1/p' "$SDK/.config" 2>/dev/null)
+  ARCH=""
+  if [ -f "$SDK/.config" ]
+  then
+    ARCH=$(sed -n 's/^CONFIG_TARGET_ARCH_PACKAGES="\(.*\)"$/\1/p' "$SDK/.config")
+  fi
   if [ -z "$ARCH" ]
   then
     ARCH=$(basename "$toolchain")
     ARCH=${ARCH#toolchain-}
     ARCH=${ARCH%%_gcc-*}
   fi
-
-  export STAGING_DIR="$SDK/staging_dir"
 }

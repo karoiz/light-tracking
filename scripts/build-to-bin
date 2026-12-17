@@ -14,6 +14,9 @@ set -e
 source "$(dirname "$0")/sdk.sh"
 sdk_setup
 
+# the toolchain warns when it is not set
+export STAGING_DIR="$SDK/staging_dir"
+
 OUT="$REPO/out/bin/$RELEASE-$ARCH"
 mkdir -p "$OUT"
 
