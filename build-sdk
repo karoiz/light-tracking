@@ -25,7 +25,11 @@ DIR=$(pwd)
 
 find_sdk()
 {
-  SDK=$(find "$SDK_ROOT" -mindepth 1 -maxdepth 1 -type d -name "$PREFIX*.Linux-x86_64" | head -n 1)
+  SDK=""
+  if [ -d "$SDK_ROOT" ]
+  then
+    SDK=$(find "$SDK_ROOT" -mindepth 1 -maxdepth 1 -type d -name "$PREFIX*.Linux-x86_64" | head -n 1)
+  fi
 }
 
 download_sdk()
