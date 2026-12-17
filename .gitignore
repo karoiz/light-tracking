@@ -1,0 +1,4 @@
+/light-tracking
+/tests/test_tracker
+/out/
+*.o
