@@ -38,7 +38,7 @@ start_service()
 	append_opt samples -n
 	append_opt interval -i
 	append_opt retry -r
-	append_opt ident -t
+	append_opt ident -I
 	append_opt facility -f
 	# restart if it exits; the program itself retries a missing sensor
 	procd_set_param respawn 3600 5 0

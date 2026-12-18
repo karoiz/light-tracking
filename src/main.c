@@ -39,7 +39,7 @@ struct options
   const char *ident;
   int facility;
   int daemonize;
-  int verbose;
+  int test_mode;
 };
 
 static volatile sig_atomic_t running = 1;
@@ -62,11 +62,11 @@ static void usage( FILE *out, const char *prog )
            "  -n COUNT      consecutive readings needed for a change (default 4)\n"
            "  -i MS         reading interval in ms (default 250)\n"
            "  -r MS         retry interval after a sensor error in ms (default 5000)\n"
-           "  -t IDENT      syslog ident (default light-tracking)\n"
+           "  -I IDENT      syslog ident (default light-tracking)\n"
            "  -f FACILITY   syslog facility: daemon, user, local0..local7 (default daemon)\n"
            "  -d            run in the background (not needed under procd/systemd)\n"
-           "  -v            test mode: print every reading and log messages to the terminal\n"
-           "  -V            print the version and exit\n"
+           "  -t            test mode: print every reading and log messages to the terminal\n"
+           "  -v            print the version and exit\n"
            "  -h            show this help\n",
            prog );
 }
@@ -129,9 +129,9 @@ static int parse_options( int argc, char **argv, struct options *o )
   o->ident = "light-tracking";
   o->facility = LOG_DAEMON;
   o->daemonize = 0;
-  o->verbose = 0;
+  o->test_mode = 0;
 
-  while ( -1 != ( c = getopt( argc, argv, "b:a:l:n:i:r:t:f:dvVh" ) ) )
+  while ( -1 != ( c = getopt( argc, argv, "b:a:l:n:i:r:I:f:dtvh" ) ) )
   {
     switch ( c )
     {
@@ -175,7 +175,7 @@ static int parse_options( int argc, char **argv, struct options *o )
           return -1;
         }
         break;
-      case 't':
+      case 'I':
         o->ident = optarg;
         break;
       case 'f':
@@ -188,10 +188,10 @@ static int parse_options( int argc, char **argv, struct options *o )
       case 'd':
         o->daemonize = 1;
         break;
-      case 'v':
-        o->verbose = 1;
+      case 't':
+        o->test_mode = 1;
         break;
-      case 'V':
+      case 'v':
         printf( "light-tracking %s\n", VERSION );
         exit( 0 );
       case 'h':
@@ -237,7 +237,6 @@ int main( int argc, char **argv )
   struct options opt;
   struct tracker tr;
   char err[160];
-  char last_err[160] = "";
   int fd = -1;
   int sensor_failed = 0;
   uint64_t last_start = 0;
@@ -261,7 +260,7 @@ int main( int argc, char **argv )
   sigaction( SIGHUP, &sa, NULL );
 
   setlogmask( LOG_UPTO( LOG_NOTICE ) );
-  openlog( opt.ident, LOG_NDELAY | LOG_PID | ( opt.verbose ? LOG_PERROR : 0 ),
+  openlog( opt.ident, LOG_NDELAY | LOG_PID | ( opt.test_mode ? LOG_PERROR : 0 ),
            opt.facility );
   syslog( LOG_NOTICE, "started (version %s, %s 0x%02x, threshold %u.%02u lx, %u x %u ms)",
           VERSION, opt.bus, opt.addr, opt.threshold_clux / 100, opt.threshold_clux % 100,
@@ -301,11 +300,10 @@ int main( int argc, char **argv )
 
     if ( !ok )
     {
-      /* Report once per distinct problem; an unreadable sensor is an alarm. */
-      if ( !sensor_failed || 0 != strcmp( err, last_err ) )
+      /* One alarm per outage, with its first cause; retries stay quiet. */
+      if ( !sensor_failed )
       {
         syslog( LOG_ERR, "sensor error: %s", err );
-        snprintf( last_err, sizeof( last_err ), "%s", err );
       }
       sensor_failed = 1;
       tracker_reset( &tr );
@@ -322,7 +320,6 @@ int main( int argc, char **argv )
     {
       syslog( LOG_NOTICE, "sensor ok" );
       sensor_failed = 0;
-      last_err[0] = '\0';
     }
 
     if ( tracker_sample( &tr, raw ) )
@@ -330,7 +327,7 @@ int main( int argc, char **argv )
       syslog( LOG_NOTICE, "%s", LIGHT_ON == tr.state ? "light on" : "light off" );
     }
 
-    if ( opt.verbose )
+    if ( opt.test_mode )
     {
       uint32_t clux = raw_to_clux( raw );
 
