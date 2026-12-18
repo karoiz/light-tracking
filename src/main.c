@@ -28,6 +28,9 @@
 /* The sensor gets its mode again this often, in case it lost power. */
 #define REINIT_MS 60000
 
+/* Retry interval while the sensor cannot be read. */
+#define RETRY_MS 5000
+
 struct options
 {
   const char *bus;
@@ -35,7 +38,6 @@ struct options
   uint32_t threshold_clux;
   unsigned samples;
   unsigned interval_ms;
-  unsigned retry_ms;
   const char *ident;
   int facility;
   int daemonize;
@@ -60,12 +62,12 @@ static void usage( FILE *out, const char *prog )
            "  -a ADDR       sensor address, 0x23 or 0x5c (default 0x23)\n"
            "  -l LUX        light when level > LUX, up to 2 decimals (default 2.1)\n"
            "  -n COUNT      consecutive readings needed for a change (default 4)\n"
-           "  -i MS         reading interval in ms (default 250)\n"
-           "  -r MS         retry interval after a sensor error in ms (default 5000)\n"
+           "  -i INTERVAL   time between readings in milliseconds (default 250)\n"
            "  -I IDENT      syslog ident (default light-tracking)\n"
            "  -f FACILITY   syslog facility: daemon, user, local0..local7 (default daemon)\n"
            "  -d            run in the background (not needed under procd/systemd)\n"
            "  -t            test mode: print every reading and log messages to the terminal\n"
+           "\n"
            "  -v            print the version and exit\n"
            "  -h            show this help\n",
            prog );
@@ -125,13 +127,12 @@ static int parse_options( int argc, char **argv, struct options *o )
   o->threshold_clux = 210;  /* 2.1 lx: raw value 6 and above */
   o->samples = 4;
   o->interval_ms = 250;
-  o->retry_ms = 5000;
   o->ident = "light-tracking";
   o->facility = LOG_DAEMON;
   o->daemonize = 0;
   o->test_mode = 0;
 
-  while ( -1 != ( c = getopt( argc, argv, "b:a:l:n:i:r:I:f:dtvh" ) ) )
+  while ( -1 != ( c = getopt( argc, argv, "b:a:l:n:i:I:f:dtvh" ) ) )
   {
     switch ( c )
     {
@@ -165,13 +166,6 @@ static int parse_options( int argc, char **argv, struct options *o )
         {
           fprintf( stderr, "invalid interval (%d..3600000 ms): %s\n",
                    BH1750_MEASURE_MS, optarg );
-          return -1;
-        }
-        break;
-      case 'r':
-        if ( 0 > parse_uint( optarg, 100, 3600000, &o->retry_ms ) )
-        {
-          fprintf( stderr, "invalid retry interval (100..3600000 ms): %s\n", optarg );
           return -1;
         }
         break;
@@ -312,7 +306,7 @@ int main( int argc, char **argv )
         close( fd );
         fd = -1;
       }
-      sleep_ms( opt.retry_ms );
+      sleep_ms( RETRY_MS );
       continue;
     }
 

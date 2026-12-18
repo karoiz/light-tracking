@@ -11,7 +11,7 @@ Ident `light-tracking`, facility `daemon` (both configurable).
 | Message | Level | When |
 |---|---|---|
 | `light on` / `light off` | notice | state change; also the first state after start and after a sensor error |
-| `sensor error: <reason>` | err | the sensor cannot be read (unplugged, bus error, missing `/dev/i2c-N`); reported once per outage with its first cause, retried every `-r` ms |
+| `sensor error: <reason>` | err | the sensor cannot be read (unplugged, bus error, missing `/dev/i2c-N`); reported once per outage with its first cause, retried every 5 s |
 | `sensor ok` | notice | the sensor answers again after an error |
 | `started (...)` / `stopped` | notice | program start and stop |
 
@@ -35,13 +35,14 @@ light-tracking [options]
   -a ADDR       sensor address, 0x23 or 0x5c (default 0x23)
   -l LUX        light when level > LUX, up to 2 decimals (default 2.1)
   -n COUNT      consecutive readings needed for a change (default 4)
-  -i MS         reading interval in ms (default 250)
-  -r MS         retry interval after a sensor error in ms (default 5000)
+  -i INTERVAL   time between readings in milliseconds (default 250)
   -I IDENT      syslog ident (default light-tracking)
   -f FACILITY   syslog facility: daemon, user, local0..local7 (default daemon)
   -d            run in the background (not needed under procd/systemd)
   -t            test mode: print every reading and log messages to the terminal
+
   -v            print the version and exit
+  -h            show this help
 ```
 
 Test mode, for checking the wiring and choosing the threshold:
@@ -75,7 +76,7 @@ uci commit light-tracking
 ```
 
 Other options (`bus`, `address`, `threshold`, `samples`, `interval`,
-`retry`, `ident`, `facility`) correspond to the command line options above.
+`ident`, `facility`) correspond to the command line options above.
 Only the options that are set are passed to the program; the defaults live
 in the program alone. The shipped config file lists them commented out.
 
